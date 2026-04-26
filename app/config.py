@@ -11,6 +11,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _get_bool_env(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 class Settings:
     """Application settings loaded from environment variables."""
 
@@ -21,6 +28,12 @@ class Settings:
 
     # Model for code generation: needs higher quality output
     OPENAI_CODE_MODEL: str = os.getenv("OPENAI_CODE_MODEL", "gpt-4o-mini")
+    OPENAI_TIMEOUT_SECONDS: int = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "35"))
+    OPENAI_MAX_RETRIES: int = int(os.getenv("OPENAI_MAX_RETRIES", "1"))
+    EXTRACTION_STEP_TIMEOUT_SECONDS: int = int(os.getenv("EXTRACTION_STEP_TIMEOUT_SECONDS", "45"))
+    THEME_STEP_TIMEOUT_SECONDS: int = int(os.getenv("THEME_STEP_TIMEOUT_SECONDS", "20"))
+    ENABLE_LOCAL_EXTRACTION_FALLBACK: bool = _get_bool_env("ENABLE_LOCAL_EXTRACTION_FALLBACK", True)
+    LOCAL_EXTRACTOR_MAX_SKILLS: int = int(os.getenv("LOCAL_EXTRACTOR_MAX_SKILLS", "30"))
 
     MAX_FILE_SIZE_MB: int = int(os.getenv("MAX_FILE_SIZE_MB", "10"))
     ALLOWED_EXTENSIONS: set = {".pdf", ".docx", ".txt"}

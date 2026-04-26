@@ -1,10 +1,12 @@
 """
 API routes for Portfolio Agent V3.
-Pipeline: Extract resume → Generate theme → Render template → Save to disk.
+Pipeline: Extract resume -> Generate theme -> Render template -> Save to disk.
 Returns portfolio_id for preview via iframe and download via ZIP.
 """
 
 import logging
+import time
+
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from fastapi.responses import Response, JSONResponse
 
@@ -58,23 +60,41 @@ async def generate_portfolio(
     The portfolio is saved to disk and can be previewed/downloaded.
     """
     try:
+        request_start = time.perf_counter()
         resume_text = await _validate_and_extract_text(file)
 
         # Step 1: Extract data
         logger.info("=" * 50)
         logger.info("STEP 1: Extracting resume data")
+        step_start = time.perf_counter()
         resume_data = await extract_resume_data(resume_text, context)
-        logger.info(f"  → {resume_data.contact.name} | {resume_data.contact.title}")
+        logger.info("STEP 1 completed in %.2fs", time.perf_counter() - step_start)
+        logger.info(f"  -> {resume_data.contact.name} | {resume_data.contact.title}")
+        logger.info(
+            "  -> Extracted counts: skills=%s, experience=%s, education=%s, projects=%s, certifications=%s",
+            len(resume_data.skills),
+            len(resume_data.experience),
+            len(resume_data.education),
+            len(resume_data.projects),
+            len(resume_data.certifications),
+        )
 
         # Step 2: Generate theme
         logger.info("=" * 50)
         logger.info("STEP 2: Design Agent generating theme")
+        step_start = time.perf_counter()
         theme = await generate_theme(resume_data, context)
-        logger.info(f"  → {theme.primary} / {theme.accent}")
+        logger.info("STEP 2 completed in %.2fs", time.perf_counter() - step_start)
+        logger.info(f"  -> {theme.primary} / {theme.accent}")
 
         # Step 3: Render + save to disk
-        portfolio_id = save_portfolio(resume_data, theme)
-        logger.info(f"  → Saved: generated/{portfolio_id}/")
+        step_start = time.perf_counter()
+        portfolio_id = save_portfolio(resume_data, theme, user_context=context)
+        logger.info("STEP 3 completed in %.2fs", time.perf_counter() - step_start)
+        logger.info(f"  -> Saved: generated/{portfolio_id}/")
+
+        total_time = time.perf_counter() - request_start
+        logger.info("TOTAL generation time: %.2fs", total_time)
 
         return JSONResponse(content={
             "portfolio_id": portfolio_id,
@@ -84,6 +104,9 @@ async def generate_portfolio(
 
     except HTTPException:
         raise
+    except TimeoutError as e:
+        logger.error(f"Timeout error: {e}")
+        raise HTTPException(status_code=504, detail=str(e))
     except ValueError as e:
         logger.error(f"Validation error: {e}")
         raise HTTPException(status_code=400, detail=str(e))
@@ -109,6 +132,6 @@ async def download_portfolio(portfolio_id: str):
 
 
 # Portfolio serving is handled by StaticFiles mount at /portfolio/ in main.py
-# GET /portfolio/{id}/ → serves index.html
-# GET /portfolio/{id}/style.css → serves style.css
-# GET /portfolio/{id}/main.js → serves main.js
+# GET /portfolio/{id}/ -> serves index.html
+# GET /portfolio/{id}/style.css -> serves style.css
+# GET /portfolio/{id}/main.js or /portfolio/{id}/script.js -> serves template JS asset

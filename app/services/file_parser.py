@@ -13,7 +13,8 @@ def parse_pdf(file_bytes: bytes) -> str:
     text_parts = []
     with fitz.open(stream=file_bytes, filetype="pdf") as doc:
         for page in doc:
-            text_parts.append(page.get_text("text"))
+            # sort=True helps preserve a more natural reading order in many resumes
+            text_parts.append(page.get_text("text", sort=True))
     return "\n".join(text_parts).strip()
 
 

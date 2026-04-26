@@ -36,6 +36,9 @@
                 const target = document.querySelector(link.getAttribute('href'));
                 if (target) {
                     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    if (typeof ScrollTrigger !== 'undefined') {
+                        setTimeout(() => ScrollTrigger.refresh(), 450);
+                    }
                 }
                 navLinks.classList.remove('open');
             });
@@ -233,6 +236,8 @@
             gsap.utils.toArray('.section-header').forEach(header => {
                 gsap.from(header, {
                     opacity: 0, y: 30, duration: 0.8,
+                    clearProps: 'opacity,transform',
+                    immediateRender: false,
                     scrollTrigger: { trigger: header, start: 'top 85%', once: true }
                 });
             });
@@ -253,6 +258,8 @@
                     gsap.from(items, {
                         opacity: 0, y: 40, duration: 0.7,
                         stagger: 0.1,
+                        clearProps: 'opacity,transform',
+                        immediateRender: false,
                         scrollTrigger: { trigger: items[0].parentElement, start: 'top 80%', once: true }
                     });
                 }
@@ -263,6 +270,8 @@
                 gsap.from(item, {
                     opacity: 0, x: -40, duration: 0.7,
                     delay: i * 0.1,
+                    clearProps: 'opacity,transform',
+                    immediateRender: false,
                     scrollTrigger: { trigger: item, start: 'top 85%', once: true }
                 });
             });
@@ -272,7 +281,9 @@
             if (heroContent) {
                 gsap.from(heroContent.children, {
                     opacity: 0, y: 30, duration: 0.8,
-                    stagger: 0.12, delay: 0.3
+                    stagger: 0.12, delay: 0.3,
+                    clearProps: 'opacity,transform',
+                    immediateRender: false
                 });
             }
 
@@ -281,10 +292,36 @@
             if (aboutText) {
                 gsap.from(aboutText, {
                     opacity: 0, x: -30, duration: 0.8,
+                    clearProps: 'opacity,transform',
+                    immediateRender: false,
                     scrollTrigger: { trigger: aboutText, start: 'top 80%', once: true }
                 });
             }
+
+            window.addEventListener('load', () => ScrollTrigger.refresh());
         }
+
+        // Safety net: if any animated blocks remain hidden, force visibility.
+        const visibilitySelectors = [
+            '.skills-grid .skill-group',
+            '.projects-grid .project-card',
+            '.education-grid .edu-card',
+            '.contact-grid .contact-card',
+            '.certs-grid .cert-badge',
+            '.about-stats .stat-card',
+            '.timeline-item'
+        ];
+        setTimeout(() => {
+            visibilitySelectors.forEach(selector => {
+                document.querySelectorAll(selector).forEach(el => {
+                    const computed = window.getComputedStyle(el);
+                    if (parseFloat(computed.opacity || '1') < 0.1) {
+                        el.style.opacity = '1';
+                        el.style.transform = 'none';
+                    }
+                });
+            });
+        }, 2200);
 
         // ================================================
         // COUNTER ANIMATION (Stats)
