@@ -1,138 +1,86 @@
 """
-API routes for the Portfolio Agent.
-Handles resume upload, processing, preview, and download.
+API routes for Portfolio Agent V3.
+Pipeline: Extract resume → Generate theme → Render template → Save to disk.
+Returns portfolio_id for preview via iframe and download via ZIP.
 """
 
 import logging
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import Response, JSONResponse
 
 from app.config import settings
 from app.services.file_parser import parse_file
 from app.services.ai_extractor import extract_resume_data
-from app.services.portfolio_generator import generate_portfolio_html, generate_portfolio_zip
+from app.services.design_agent import generate_theme
+from app.services.portfolio_generator import save_portfolio, create_zip_from_disk
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["Portfolio"])
 
 
-@router.post("/preview", response_class=HTMLResponse)
-async def preview_portfolio(
-    file: UploadFile = File(..., description="Resume file (PDF, DOCX, or TXT)"),
-    context: str = Form(default="", description="Additional context or preferences from the user")
-):
-    """
-    Upload a resume and get an HTML preview of the generated portfolio.
-    The HTML is fully self-contained with inline CSS and JS.
-    """
-    try:
-        # Validate file type
-        if not file.filename:
-            raise HTTPException(status_code=400, detail="No file uploaded")
+async def _validate_and_extract_text(file: UploadFile) -> str:
+    """Validate file and extract text."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file uploaded")
 
-        ext = "." + file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-        if ext not in settings.ALLOWED_EXTENSIONS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(settings.ALLOWED_EXTENSIONS)}"
-            )
+    ext = "." + file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    if ext not in settings.ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(settings.ALLOWED_EXTENSIONS)}"
+        )
 
-        # Read file
-        file_bytes = await file.read()
-        if len(file_bytes) > settings.max_file_size_bytes:
-            raise HTTPException(
-                status_code=400,
-                detail=f"File too large. Maximum size is {settings.MAX_FILE_SIZE_MB}MB"
-            )
+    file_bytes = await file.read()
+    if len(file_bytes) > settings.max_file_size_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum size is {settings.MAX_FILE_SIZE_MB}MB"
+        )
 
-        logger.info(f"Processing file: {file.filename} ({len(file_bytes)} bytes)")
+    logger.info(f"Processing: {file.filename} ({len(file_bytes)} bytes)")
 
-        # Step 1: Extract text from file
-        resume_text = parse_file(file.filename, file_bytes)
-        if not resume_text.strip():
-            raise HTTPException(
-                status_code=400,
-                detail="Could not extract any text from the uploaded file. Please ensure it contains readable text."
-            )
-        logger.info(f"Extracted {len(resume_text)} characters from resume")
+    resume_text = parse_file(file.filename, file_bytes)
+    if not resume_text.strip():
+        raise HTTPException(status_code=400, detail="Could not extract text from the file.")
 
-        # Step 2: AI extraction to structured data
-        resume_data = await extract_resume_data(resume_text, context)
-        logger.info(f"Successfully extracted data for: {resume_data.contact.name}")
-
-        # Step 3: Generate portfolio HTML (inline CSS/JS for preview)
-        html = generate_portfolio_html(resume_data)
-
-        return HTMLResponse(content=html)
-
-    except HTTPException:
-        raise
-    except ValueError as e:
-        logger.error(f"Validation error: {e}")
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error generating portfolio: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to generate portfolio: {str(e)}")
+    return resume_text
 
 
 @router.post("/generate")
 async def generate_portfolio(
-    file: UploadFile = File(..., description="Resume file (PDF, DOCX, or TXT)"),
-    context: str = Form(default="", description="Additional context or preferences from the user")
+    file: UploadFile = File(...),
+    context: str = Form(default="")
 ):
     """
-    Upload a resume and download the generated portfolio as a ZIP file.
-    The ZIP contains index.html, style.css, and script.js.
+    Generate a portfolio from a resume.
+    Returns JSON: { portfolio_id, name, title }
+    The portfolio is saved to disk and can be previewed/downloaded.
     """
     try:
-        # Validate file type
-        if not file.filename:
-            raise HTTPException(status_code=400, detail="No file uploaded")
+        resume_text = await _validate_and_extract_text(file)
 
-        ext = "." + file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-        if ext not in settings.ALLOWED_EXTENSIONS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(settings.ALLOWED_EXTENSIONS)}"
-            )
-
-        # Read file
-        file_bytes = await file.read()
-        if len(file_bytes) > settings.max_file_size_bytes:
-            raise HTTPException(
-                status_code=400,
-                detail=f"File too large. Maximum size is {settings.MAX_FILE_SIZE_MB}MB"
-            )
-
-        logger.info(f"Processing file for download: {file.filename} ({len(file_bytes)} bytes)")
-
-        # Step 1: Extract text from file
-        resume_text = parse_file(file.filename, file_bytes)
-        if not resume_text.strip():
-            raise HTTPException(
-                status_code=400,
-                detail="Could not extract any text from the uploaded file."
-            )
-
-        # Step 2: AI extraction
+        # Step 1: Extract data
+        logger.info("=" * 50)
+        logger.info("STEP 1: Extracting resume data")
         resume_data = await extract_resume_data(resume_text, context)
-        logger.info(f"Successfully extracted data for: {resume_data.contact.name}")
+        logger.info(f"  → {resume_data.contact.name} | {resume_data.contact.title}")
 
-        # Step 3: Generate ZIP
-        zip_bytes = generate_portfolio_zip(resume_data)
+        # Step 2: Generate theme
+        logger.info("=" * 50)
+        logger.info("STEP 2: Design Agent generating theme")
+        theme = await generate_theme(resume_data, context)
+        logger.info(f"  → {theme.primary} / {theme.accent}")
 
-        # Create a safe filename
-        safe_name = resume_data.contact.name.replace(" ", "_").lower() if resume_data.contact.name else "portfolio"
-        filename = f"{safe_name}_portfolio.zip"
+        # Step 3: Render + save to disk
+        portfolio_id = save_portfolio(resume_data, theme)
+        logger.info(f"  → Saved: generated/{portfolio_id}/")
 
-        return Response(
-            content=zip_bytes,
-            media_type="application/zip",
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"'
-            }
-        )
+        return JSONResponse(content={
+            "portfolio_id": portfolio_id,
+            "name": resume_data.contact.name or "Portfolio",
+            "title": resume_data.contact.title or ""
+        })
 
     except HTTPException:
         raise
@@ -140,5 +88,27 @@ async def generate_portfolio(
         logger.error(f"Validation error: {e}")
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error(f"Error generating portfolio: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to generate portfolio: {str(e)}")
+        logger.error(f"Error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/download/{portfolio_id}")
+async def download_portfolio(portfolio_id: str):
+    """Download a previously generated portfolio as ZIP."""
+    portfolio_dir = settings.GENERATED_DIR / portfolio_id
+    if not portfolio_dir.exists():
+        raise HTTPException(status_code=404, detail="Portfolio not found")
+
+    zip_bytes = create_zip_from_disk(portfolio_id)
+
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="portfolio_{portfolio_id}.zip"'}
+    )
+
+
+# Portfolio serving is handled by StaticFiles mount at /portfolio/ in main.py
+# GET /portfolio/{id}/ → serves index.html
+# GET /portfolio/{id}/style.css → serves style.css
+# GET /portfolio/{id}/main.js → serves main.js

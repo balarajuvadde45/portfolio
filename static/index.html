@@ -3,185 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Portfolio Agent — Transform your resume into a stunning portfolio website using AI">
-    <title>Portfolio Agent — AI Resume to Portfolio Generator</title>
+    <title>Portfolio Agent</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <!-- Background Effects -->
-    <div class="bg-orbs">
-        <div class="orb orb--1"></div>
-        <div class="orb orb--2"></div>
-        <div class="orb orb--3"></div>
+    <div class="layout">
+        <!-- ======== LEFT SIDEBAR ======== -->
+        <aside class="sidebar" id="sidebar">
+            <!-- Upload Button -->
+            <button class="upload-btn" id="uploadBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Upload Resume</span>
+            </button>
+
+            <!-- History List -->
+            <div class="history">
+                <div class="history-label">History</div>
+                <div class="history-list" id="historyList">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Branding -->
+            <div class="sidebar-footer">
+                <div class="brand">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                    <span>Portfolio Agent</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ======== MAIN PANEL ======== -->
+        <main class="main" id="mainPanel">
+            <!-- Top Bar -->
+            <div class="topbar" id="topbar">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    </button>
+                    <span class="topbar-title" id="topbarTitle">Portfolio Agent</span>
+                </div>
+                <div class="topbar-right" id="topbarActions" style="display:none;">
+                    <button class="download-btn" id="downloadBtn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span>Download</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty State (shown before any portfolio is generated) -->
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                </div>
+                <h2 class="empty-title">Portfolio Agent</h2>
+                <p class="empty-sub">Upload a resume to generate an interactive portfolio website</p>
+                <button class="empty-upload-btn" id="emptyUploadBtn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Upload Resume
+                </button>
+            </div>
+
+            <!-- Loading State -->
+            <div class="loading-state" id="loadingState" style="display:none;">
+                <div class="loader">
+                    <div class="loader-ring"></div>
+                    <div class="loader-ring loader-ring--2"></div>
+                </div>
+                <h3 class="loading-title" id="loadingTitle">Analyzing Resume...</h3>
+                <p class="loading-text" id="loadingText">AI is extracting your professional data</p>
+                <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+            </div>
+
+            <!-- Portfolio Preview (iframe) -->
+            <iframe id="previewFrame" class="preview-frame" style="display:none;" sandbox="allow-scripts allow-same-origin"></iframe>
+        </main>
     </div>
 
-    <!-- Main Container -->
-    <main class="app">
-        <!-- Header -->
-        <header class="header">
-            <div class="logo">
-                <div class="logo__icon">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="url(#logoGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <defs><linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs>
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="logo__title">Portfolio Agent</h1>
-                    <p class="logo__subtitle">AI-Powered Resume → Portfolio</p>
-                </div>
+    <!-- Upload Modal -->
+    <div class="modal-overlay" id="uploadModal" style="display:none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Upload Resume</h3>
+                <button class="modal-close" id="modalClose" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
-        </header>
-
-        <!-- Status Steps -->
-        <div class="steps" id="steps">
-            <div class="step" data-step="1">
-                <div class="step__indicator">
-                    <span class="step__number">1</span>
-                    <svg class="step__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <span class="step__label">Upload Resume</span>
-            </div>
-            <div class="step__connector"></div>
-            <div class="step" data-step="2">
-                <div class="step__indicator">
-                    <span class="step__number">2</span>
-                    <svg class="step__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <span class="step__label">AI Processing</span>
-            </div>
-            <div class="step__connector"></div>
-            <div class="step" data-step="3">
-                <div class="step__indicator">
-                    <span class="step__number">3</span>
-                    <svg class="step__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <span class="step__label">Portfolio Ready</span>
-            </div>
-        </div>
-
-        <!-- Upload Card -->
-        <div class="card" id="uploadCard">
             <form id="uploadForm" enctype="multipart/form-data">
-                <!-- Drop Zone -->
                 <div class="dropzone" id="dropzone">
-                    <div class="dropzone__content">
-                        <div class="dropzone__icon">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                                <polyline points="17 8 12 3 7 8"/>
-                                <line x1="12" y1="3" x2="12" y2="15"/>
-                            </svg>
-                        </div>
-                        <p class="dropzone__title">Drop your resume here</p>
-                        <p class="dropzone__hint">or <span class="dropzone__browse">browse files</span></p>
-                        <p class="dropzone__formats">PDF · DOCX · TXT — Max 10MB</p>
+                    <div class="dropzone-content" id="dropzoneContent">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <p class="dropzone-title">Drop your resume here</p>
+                        <p class="dropzone-hint">or <span class="browse-link">browse files</span></p>
+                        <p class="dropzone-formats">PDF · DOCX · TXT</p>
                     </div>
-                    <div class="dropzone__file-info" id="fileInfo" style="display: none;">
+                    <div class="file-info" id="fileInfo" style="display:none;">
                         <div class="file-badge">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                             <span id="fileName"></span>
-                            <button type="button" class="file-badge__remove" id="removeFile" aria-label="Remove file">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            <button type="button" class="file-remove" id="removeFile">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                             </button>
                         </div>
                     </div>
-                    <input type="file" id="fileInput" name="file" accept=".pdf,.docx,.txt" hidden>
+                    <input type="file" id="fileInput" accept=".pdf,.docx,.txt" hidden>
                 </div>
-
-                <!-- Context Input -->
-                <div class="context-section">
-                    <label for="contextInput" class="context-label">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                        Additional Context <span class="optional">(optional)</span>
-                    </label>
-                    <textarea
-                        id="contextInput"
-                        name="context"
-                        class="context-input"
-                        placeholder="Add any extra details... e.g., 'I want to highlight my AI/ML projects', 'My professional title should be Full Stack Developer', 'Add a focus on leadership experience'..."
-                        rows="3"
-                    ></textarea>
+                <div class="context-field">
+                    <label for="contextInput">Design preferences <span class="muted">(optional)</span></label>
+                    <textarea id="contextInput" rows="2" placeholder="e.g. 'Ocean blue theme', 'Highlight my AI projects'"></textarea>
                 </div>
-
-                <!-- Submit Button -->
-                <button type="submit" class="submit-btn" id="submitBtn" disabled>
-                    <span class="submit-btn__text">Generate My Portfolio</span>
-                    <svg class="submit-btn__arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                <button type="submit" class="generate-btn" id="generateBtn" disabled>
+                    Generate Portfolio
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </button>
             </form>
         </div>
+    </div>
 
-        <!-- Loading State -->
-        <div class="card loading-card" id="loadingCard" style="display: none;">
-            <div class="loading">
-                <div class="loading__spinner">
-                    <div class="spinner-ring"></div>
-                    <div class="spinner-ring spinner-ring--2"></div>
-                    <svg class="spinner-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-                </div>
-                <h3 class="loading__title" id="loadingTitle">Analyzing Your Resume...</h3>
-                <p class="loading__text" id="loadingText">Our AI is carefully reading and extracting your professional information</p>
-                <div class="loading__progress">
-                    <div class="loading__progress-bar" id="progressBar"></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Result State -->
-        <div class="card result-card" id="resultCard" style="display: none;">
-            <div class="result">
-                <div class="result__success">
-                    <div class="result__icon">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                    </div>
-                    <h3 class="result__title">Your Portfolio is Ready! 🎉</h3>
-                    <p class="result__text">Your stunning portfolio has been generated. Preview it below or download the files.</p>
-                </div>
-                <div class="result__actions">
-                    <button class="btn btn--primary" id="previewBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <span>Preview Portfolio</span>
-                    </button>
-                    <button class="btn btn--secondary" id="downloadBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        <span>Download ZIP</span>
-                    </button>
-                    <button class="btn btn--ghost" id="newBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                        <span>Generate New</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Preview Iframe -->
-        <div class="preview-container" id="previewContainer" style="display: none;">
-            <div class="preview-header">
-                <h3 class="preview-title">Portfolio Preview</h3>
-                <button class="preview-close" id="previewClose" aria-label="Close preview">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-            <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-same-origin"></iframe>
-        </div>
-
-        <!-- Error State -->
-        <div class="card error-card" id="errorCard" style="display: none;">
-            <div class="error">
-                <div class="error__icon">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                </div>
-                <h3 class="error__title">Something went wrong</h3>
-                <p class="error__text" id="errorText">An unexpected error occurred. Please try again.</p>
-                <button class="btn btn--primary" id="retryBtn">Try Again</button>
-            </div>
-        </div>
-    </main>
+    <!-- Error Toast -->
+    <div class="toast" id="errorToast" style="display:none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        <span id="errorText"></span>
+    </div>
 
     <script src="/static/script.js"></script>
 </body>

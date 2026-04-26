@@ -1,146 +1,206 @@
-/* =====================================================
-   Portfolio Agent — Upload UI Logic
-   Handles file upload, form submission, preview, download
-   ===================================================== */
+/* ============================================================
+   Portfolio Agent — Split Layout Logic
+   Sidebar history + modal upload + auto-preview
+   ============================================================ */
 
 (function () {
     'use strict';
 
-    // ---- DOM Elements ----
+    // ---- DOM ----
+    const sidebar = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const emptyUploadBtn = document.getElementById('emptyUploadBtn');
+    const uploadModal = document.getElementById('uploadModal');
+    const modalClose = document.getElementById('modalClose');
+    const uploadForm = document.getElementById('uploadForm');
     const dropzone = document.getElementById('dropzone');
+    const dropzoneContent = document.getElementById('dropzoneContent');
     const fileInput = document.getElementById('fileInput');
     const fileInfo = document.getElementById('fileInfo');
-    const fileName = document.getElementById('fileName');
+    const fileNameEl = document.getElementById('fileName');
     const removeFile = document.getElementById('removeFile');
     const contextInput = document.getElementById('contextInput');
-    const submitBtn = document.getElementById('submitBtn');
-    const uploadForm = document.getElementById('uploadForm');
-    const uploadCard = document.getElementById('uploadCard');
-    const loadingCard = document.getElementById('loadingCard');
-    const resultCard = document.getElementById('resultCard');
-    const errorCard = document.getElementById('errorCard');
-    const previewBtn = document.getElementById('previewBtn');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const newBtn = document.getElementById('newBtn');
-    const retryBtn = document.getElementById('retryBtn');
-    const previewContainer = document.getElementById('previewContainer');
-    const previewFrame = document.getElementById('previewFrame');
-    const previewClose = document.getElementById('previewClose');
+    const generateBtn = document.getElementById('generateBtn');
+    const emptyState = document.getElementById('emptyState');
+    const loadingState = document.getElementById('loadingState');
     const loadingTitle = document.getElementById('loadingTitle');
     const loadingText = document.getElementById('loadingText');
     const progressBar = document.getElementById('progressBar');
+    const previewFrame = document.getElementById('previewFrame');
+    const topbarTitle = document.getElementById('topbarTitle');
+    const topbarActions = document.getElementById('topbarActions');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const historyList = document.getElementById('historyList');
+    const errorToast = document.getElementById('errorToast');
     const errorText = document.getElementById('errorText');
 
-    // State
     let selectedFile = null;
-    let portfolioHtml = null;
+    let activePortfolioId = null;
     let progressInterval = null;
 
-    // ---- Step Management ----
-    function setStep(step) {
-        const steps = document.querySelectorAll('.step');
-        const connectors = document.querySelectorAll('.step__connector');
+    const HISTORY_KEY = 'portfolio_agent_history';
 
-        steps.forEach((s, i) => {
-            const stepNum = i + 1;
-            s.classList.remove('active', 'done');
-            if (stepNum < step) s.classList.add('done');
-            else if (stepNum === step) s.classList.add('active');
-        });
+    // ================================================
+    // HISTORY (localStorage)
+    // ================================================
+    function getHistory() {
+        try {
+            return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        } catch { return []; }
+    }
 
-        connectors.forEach((c, i) => {
-            c.classList.toggle('done', i + 1 < step);
+    function saveHistory(history) {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    }
+
+    function addToHistory(item) {
+        const history = getHistory();
+        // Prevent duplicates
+        const filtered = history.filter(h => h.portfolioId !== item.portfolioId);
+        filtered.unshift(item);
+        // Keep last 50
+        if (filtered.length > 50) filtered.length = 50;
+        saveHistory(filtered);
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const history = getHistory();
+
+        if (history.length === 0) {
+            historyList.innerHTML = '<div class="history-empty">No portfolios yet.<br>Upload a resume to get started.</div>';
+            return;
+        }
+
+        historyList.innerHTML = history.map(item => `
+            <button class="history-item ${item.portfolioId === activePortfolioId ? 'active' : ''}"
+                    data-id="${item.portfolioId}" title="${item.name} — ${item.title || ''}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="history-item-text">${item.name}</span>
+            </button>
+        `).join('');
+
+        // Click handlers
+        historyList.querySelectorAll('.history-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.id;
+                loadPortfolio(id);
+                const item = history.find(h => h.portfolioId === id);
+                if (item) setActiveView(item.name, id);
+            });
         });
     }
 
-    // ---- File Selection ----
-    function handleFileSelect(file) {
+    // ================================================
+    // LOAD PORTFOLIO INTO PREVIEW
+    // ================================================
+    function loadPortfolio(portfolioId) {
+        activePortfolioId = portfolioId;
+        emptyState.style.display = 'none';
+        loadingState.style.display = 'none';
+        previewFrame.style.display = '';
+        previewFrame.src = `/portfolio/${portfolioId}/`;
+        renderHistory(); // update active state
+    }
+
+    function setActiveView(name, portfolioId) {
+        activePortfolioId = portfolioId;
+        topbarTitle.textContent = name;
+        topbarActions.style.display = '';
+    }
+
+    // ================================================
+    // MODAL
+    // ================================================
+    function openModal() {
+        uploadModal.style.display = '';
+        clearFile();
+    }
+
+    function closeModal() {
+        uploadModal.style.display = 'none';
+    }
+
+    uploadBtn.addEventListener('click', openModal);
+    emptyUploadBtn.addEventListener('click', openModal);
+    modalClose.addEventListener('click', closeModal);
+    uploadModal.addEventListener('click', (e) => {
+        if (e.target === uploadModal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && uploadModal.style.display !== 'none') closeModal();
+    });
+
+    // ================================================
+    // SIDEBAR TOGGLE
+    // ================================================
+    sidebarToggle.addEventListener('click', () => {
+        sidebar.classList.toggle('collapsed');
+    });
+
+    // ================================================
+    // FILE HANDLING
+    // ================================================
+    function handleFile(file) {
         const allowed = ['.pdf', '.docx', '.txt'];
         const ext = '.' + file.name.split('.').pop().toLowerCase();
-
-        if (!allowed.includes(ext)) {
-            showError('Unsupported file type. Please upload a PDF, DOCX, or TXT file.');
-            return;
-        }
-
-        if (file.size > 10 * 1024 * 1024) {
-            showError('File too large. Maximum size is 10MB.');
-            return;
-        }
-
+        if (!allowed.includes(ext)) { showError('Unsupported file type. Use PDF, DOCX, or TXT.'); return; }
+        if (file.size > 10 * 1024 * 1024) { showError('File too large (max 10MB).'); return; }
         selectedFile = file;
-        fileName.textContent = file.name;
+        fileNameEl.textContent = file.name;
         fileInfo.style.display = '';
-        dropzone.querySelector('.dropzone__content').style.display = 'none';
+        dropzoneContent.style.display = 'none';
         dropzone.classList.add('has-file');
-        submitBtn.disabled = false;
+        generateBtn.disabled = false;
     }
 
     function clearFile() {
         selectedFile = null;
         fileInput.value = '';
         fileInfo.style.display = 'none';
-        dropzone.querySelector('.dropzone__content').style.display = '';
+        dropzoneContent.style.display = '';
         dropzone.classList.remove('has-file');
-        submitBtn.disabled = true;
+        generateBtn.disabled = true;
     }
 
-    // ---- Drag & Drop ----
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((event) => {
-        dropzone.addEventListener(event, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-        });
-    });
+    // Drag & Drop
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e =>
+        dropzone.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); })
+    );
+    ['dragenter', 'dragover'].forEach(e =>
+        dropzone.addEventListener(e, () => dropzone.classList.add('dragover'))
+    );
+    ['dragleave', 'drop'].forEach(e =>
+        dropzone.addEventListener(e, () => dropzone.classList.remove('dragover'))
+    );
+    dropzone.addEventListener('drop', e => { if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+    dropzone.addEventListener('click', () => { if (!selectedFile) fileInput.click(); });
+    fileInput.addEventListener('change', e => { if (e.target.files.length) handleFile(e.target.files[0]); });
+    removeFile.addEventListener('click', e => { e.stopPropagation(); clearFile(); });
 
-    ['dragenter', 'dragover'].forEach((event) => {
-        dropzone.addEventListener(event, () => dropzone.classList.add('dragover'));
-    });
-
-    ['dragleave', 'drop'].forEach((event) => {
-        dropzone.addEventListener(event, () => dropzone.classList.remove('dragover'));
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-        const files = e.dataTransfer.files;
-        if (files.length > 0) handleFileSelect(files[0]);
-    });
-
-    dropzone.addEventListener('click', () => {
-        if (!selectedFile) fileInput.click();
-    });
-
-    fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) handleFileSelect(e.target.files[0]);
-    });
-
-    removeFile.addEventListener('click', (e) => {
-        e.stopPropagation();
-        clearFile();
-    });
-
-    // ---- Loading Progress Simulation ----
-    const loadingStages = [
-        { progress: 15, title: 'Reading Your Resume...', text: 'Extracting text from your document' },
-        { progress: 35, title: 'Analyzing Content...', text: 'AI is parsing your professional experience' },
-        { progress: 55, title: 'Extracting Skills & Projects...', text: 'Identifying your technical expertise and achievements' },
-        { progress: 75, title: 'Designing Your Portfolio...', text: 'Creating a stunning layout for your profile' },
-        { progress: 90, title: 'Almost There...', text: 'Polishing the final design with animations' },
+    // ================================================
+    // LOADING PROGRESS
+    // ================================================
+    const stages = [
+        { p: 10, t: 'Analyzing Resume...', s: 'AI is extracting your professional data' },
+        { p: 35, t: 'Extracting Data...', s: 'Parsing skills, experience, and projects' },
+        { p: 60, t: 'Designing Theme...', s: 'Choosing the perfect colors and fonts for you' },
+        { p: 80, t: 'Rendering Portfolio...', s: 'Building your interactive website with GSAP & particles' },
+        { p: 92, t: 'Almost Done...', s: 'Saving files and preparing preview' },
     ];
 
     function startProgress() {
-        let stageIndex = 0;
-        progressBar.style.width = '5%';
-
+        let i = 0;
+        progressBar.style.width = '3%';
         progressInterval = setInterval(() => {
-            if (stageIndex < loadingStages.length) {
-                const stage = loadingStages[stageIndex];
-                progressBar.style.width = stage.progress + '%';
-                loadingTitle.textContent = stage.title;
-                loadingText.textContent = stage.text;
-                stageIndex++;
+            if (i < stages.length) {
+                progressBar.style.width = stages[i].p + '%';
+                loadingTitle.textContent = stages[i].t;
+                loadingText.textContent = stages[i].s;
+                i++;
             }
-        }, 2500);
+        }, 3500);
     }
 
     function stopProgress() {
@@ -148,140 +208,98 @@
         progressBar.style.width = '100%';
     }
 
-    // ---- View Management ----
-    function showView(viewId) {
-        [uploadCard, loadingCard, resultCard, errorCard].forEach((card) => {
-            card.style.display = 'none';
-        });
-        document.getElementById(viewId).style.display = '';
+    // ================================================
+    // ERROR TOAST
+    // ================================================
+    function showError(msg) {
+        errorText.textContent = msg;
+        errorToast.style.display = '';
+        setTimeout(() => { errorToast.style.display = 'none'; }, 5000);
     }
 
-    function showError(message) {
-        errorText.textContent = message;
-        showView('errorCard');
-        setStep(1);
-    }
-
-    // ---- Form Submission ----
+    // ================================================
+    // FORM SUBMIT → GENERATE PORTFOLIO
+    // ================================================
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
 
-        // Show loading
-        showView('loadingCard');
-        setStep(2);
+        // Close modal, show loading
+        closeModal();
+        emptyState.style.display = 'none';
+        previewFrame.style.display = 'none';
+        loadingState.style.display = '';
+        topbarActions.style.display = 'none';
         startProgress();
-        previewContainer.style.display = 'none';
 
         try {
-            // Build form data
             const formData = new FormData();
             formData.append('file', selectedFile);
             formData.append('context', contextInput.value);
 
-            // Call preview API
-            const response = await fetch('/api/preview', {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => ({}));
-                throw new Error(err.detail || `Server error: ${response.status}`);
+            const res = await fetch('/api/generate', { method: 'POST', body: formData });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.detail || `Error: ${res.status}`);
             }
 
-            portfolioHtml = await response.text();
+            const data = await res.json();
             stopProgress();
 
-            // Show result
+            // Add to history
+            addToHistory({
+                portfolioId: data.portfolio_id,
+                name: data.name || 'Portfolio',
+                title: data.title || '',
+                date: new Date().toISOString()
+            });
+
+            // Auto-preview
             setTimeout(() => {
-                showView('resultCard');
-                setStep(3);
-            }, 500);
+                loadPortfolio(data.portfolio_id);
+                setActiveView(data.name || 'Portfolio', data.portfolio_id);
+            }, 400);
 
         } catch (err) {
             stopProgress();
-            showError(err.message || 'Failed to generate portfolio. Please try again.');
+            loadingState.style.display = 'none';
+            emptyState.style.display = '';
+            showError(err.message || 'Failed to generate portfolio.');
         }
     });
 
-    // ---- Preview ----
-    previewBtn.addEventListener('click', () => {
-        if (!portfolioHtml) return;
-        previewContainer.style.display = '';
-        const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
-        doc.open();
-        doc.write(portfolioHtml);
-        doc.close();
-        previewContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    previewClose.addEventListener('click', () => {
-        previewContainer.style.display = 'none';
-    });
-
-    // ---- Download ----
+    // ================================================
+    // DOWNLOAD
+    // ================================================
     downloadBtn.addEventListener('click', async () => {
-        if (!selectedFile) return;
-
+        if (!activePortfolioId) return;
         downloadBtn.disabled = true;
         downloadBtn.querySelector('span').textContent = 'Downloading...';
 
         try {
-            const formData = new FormData();
-            formData.append('file', selectedFile);
-            formData.append('context', contextInput.value);
+            const res = await fetch(`/api/download/${activePortfolioId}`);
+            if (!res.ok) throw new Error('Download failed');
 
-            const response = await fetch('/api/generate', {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => ({}));
-                throw new Error(err.detail || 'Download failed');
-            }
-
-            const blob = await response.blob();
+            const blob = await res.blob();
             const url = URL.createObjectURL(blob);
-
-            // Extract filename from Content-Disposition or use default
-            const disposition = response.headers.get('Content-Disposition');
-            let downloadName = 'portfolio.zip';
-            if (disposition) {
-                const match = disposition.match(/filename="?(.+?)"?$/);
-                if (match) downloadName = match[1];
-            }
-
             const a = document.createElement('a');
             a.href = url;
-            a.download = downloadName;
+            a.download = `portfolio_${activePortfolioId}.zip`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-
         } catch (err) {
-            alert('Download failed: ' + err.message);
+            showError('Download failed. Please try again.');
         } finally {
             downloadBtn.disabled = false;
-            downloadBtn.querySelector('span').textContent = 'Download ZIP';
+            downloadBtn.querySelector('span').textContent = 'Download';
         }
     });
 
-    // ---- New / Retry ----
-    newBtn.addEventListener('click', resetAll);
-    retryBtn.addEventListener('click', resetAll);
+    // ================================================
+    // INIT
+    // ================================================
+    renderHistory();
 
-    function resetAll() {
-        clearFile();
-        contextInput.value = '';
-        portfolioHtml = null;
-        previewContainer.style.display = 'none';
-        showView('uploadCard');
-        setStep(1);
-    }
-
-    // ---- Initialize ----
-    setStep(1);
 })();

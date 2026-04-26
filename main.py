@@ -1,18 +1,20 @@
 """
-Portfolio Agent — Main Application Entry Point
+Portfolio Agent V3 — Main Application Entry Point
 
-An AI-powered agent that transforms resumes into stunning portfolio websites.
-Upload a resume (PDF, DOCX, or TXT), and the agent will parse it using OpenAI,
-extract structured data, and generate a modern, responsive portfolio site.
+An AI agent that transforms resumes into unique, interactive portfolio websites.
+Pipeline: Extract → Design → Render Jinja2 template → Save to disk.
+Generated portfolios are served as real websites from /portfolio/{id}/.
 """
 
 import logging
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router as api_router
+from app.config import settings
 
 # Configure logging
 logging.basicConfig(
@@ -23,11 +25,14 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
+# Ensure generated directory exists
+settings.ensure_generated_dir()
+
 # Create FastAPI app
 app = FastAPI(
     title="Portfolio Agent",
-    description="AI-powered resume-to-portfolio generator",
-    version="1.0.0"
+    description="AI agent that generates unique, interactive portfolio websites from resumes",
+    version="3.0.0"
 )
 
 # CORS middleware
@@ -42,6 +47,10 @@ app.add_middleware(
 # Mount static files for the upload UI
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+# Mount generated portfolios — serves /portfolio/{id}/index.html, style.css, main.js
+# html=True means /portfolio/{id}/ will serve index.html automatically
+app.mount("/portfolio", StaticFiles(directory=str(settings.GENERATED_DIR), html=True), name="portfolios")
+
 # Include API routes
 app.include_router(api_router)
 
@@ -55,9 +64,14 @@ async def serve_ui():
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "healthy", "service": "Portfolio Agent"}
+    return {
+        "status": "healthy",
+        "service": "Portfolio Agent",
+        "version": "3.0.0",
+        "generated_dir": str(settings.GENERATED_DIR)
+    }
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
