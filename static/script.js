@@ -34,10 +34,18 @@
     const historyList = document.getElementById('historyList');
     const errorToast = document.getElementById('errorToast');
     const errorText = document.getElementById('errorText');
+    const templateSelection = document.getElementById('templateSelection');
+    const templateGrid = document.getElementById('templateGrid');
+    const templateGenerate = document.getElementById('templateGenerate');
+    const templateBack = document.getElementById('templateBack');
+    const templateReset = document.getElementById('templateReset');
+    const selectedFileNameLabel = document.getElementById('selectedFileName');
+    const templateKeyInput = document.getElementById('templateKeyInput');
 
     let selectedFile = null;
     let activePortfolioId = null;
     let progressInterval = null;
+    let selectedTemplateName = null;
 
     const HISTORY_KEY = 'portfolio_agent_history';
 
@@ -218,16 +226,78 @@
     }
 
     // ================================================
-    // FORM SUBMIT → GENERATE PORTFOLIO
+    // FORM SUBMIT → SHOW TEMPLATE SELECTION
     // ================================================
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
 
-        // Close modal, show loading
         closeModal();
         emptyState.style.display = 'none';
         previewFrame.style.display = 'none';
+        templateSelection.style.display = '';
+        selectedFileNameLabel.textContent = selectedFile.name;
+
+        try {
+            const res = await fetch('/api/templates');
+            if (!res.ok) throw new Error('Failed to fetch templates');
+
+            const templates = await res.json();
+            displayTemplates(templates);
+        } catch (err) {
+            showError('Failed to load templates. Please try again.');
+            templateSelection.style.display = 'none';
+            emptyState.style.display = '';
+        }
+    });
+
+    // ================================================
+    // DISPLAY TEMPLATES
+    // ================================================
+    function displayTemplates(templates) {
+        selectedTemplateName = null;
+        templateGrid.innerHTML = templates.map(t => `
+            <div class="template-card" data-key="${t.key}">
+                <div class="template-preview">
+                    ${t.preview_url ? `<img src="${t.preview_url}" alt="${t.name} preview" loading="lazy" onerror="this.style.display='none'">` : ''}
+                    <span>${t.category}</span>
+                </div>
+                <div class="template-card-body">
+                    <div class="template-name">${t.name}</div>
+                    <div class="template-category">${t.category}</div>
+                    <p class="template-description-card">${t.description}</p>
+                </div>
+            </div>
+        `).join('');
+
+        templateGrid.querySelectorAll('.template-card').forEach(card => {
+            card.addEventListener('click', () => {
+                templateGrid.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedTemplateName = card.dataset.key;
+                templateGenerate.disabled = false;
+            });
+        });
+
+        const firstCard = templateGrid.querySelector('.template-card');
+        if (firstCard) {
+            firstCard.classList.add('selected');
+            selectedTemplateName = firstCard.dataset.key;
+            templateGenerate.disabled = false;
+        }
+    }
+
+    // ================================================
+    // TEMPLATE SELECTION HANDLERS
+    // ================================================
+    templateGenerate.addEventListener('click', async () => {
+        if (!selectedTemplateName || !selectedFile) {
+            showError('Please select a template');
+            return;
+        }
+
+        templateKeyInput.value = selectedTemplateName;
+        templateSelection.style.display = 'none';
         loadingState.style.display = '';
         topbarActions.style.display = 'none';
         startProgress();
@@ -236,6 +306,7 @@
             const formData = new FormData();
             formData.append('file', selectedFile);
             formData.append('context', contextInput.value);
+            formData.append('template_key', selectedTemplateName);
 
             const res = await fetch('/api/generate', { method: 'POST', body: formData });
             if (!res.ok) {
@@ -245,27 +316,33 @@
 
             const data = await res.json();
             stopProgress();
-
-            // Add to history
             addToHistory({
                 portfolioId: data.portfolio_id,
                 name: data.name || 'Portfolio',
-                title: data.title || '',
+                templateKey: selectedTemplateName,
                 date: new Date().toISOString()
             });
 
-            // Auto-preview
             setTimeout(() => {
                 loadPortfolio(data.portfolio_id);
                 setActiveView(data.name || 'Portfolio', data.portfolio_id);
             }, 400);
-
         } catch (err) {
             stopProgress();
             loadingState.style.display = 'none';
-            emptyState.style.display = '';
+            templateSelection.style.display = '';
             showError(err.message || 'Failed to generate portfolio.');
         }
+    });
+
+    templateBack.addEventListener('click', () => {
+        templateSelection.style.display = 'none';
+        openModal();
+    });
+
+    templateReset.addEventListener('click', () => {
+        templateSelection.style.display = 'none';
+        openModal();
     });
 
     // ================================================

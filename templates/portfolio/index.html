@@ -33,7 +33,7 @@
     }
     </style>
 </head>
-<body>
+<body class="template-{{ template_key }}">
     <!-- Animated Background -->
     <div class="bg-gradient" id="bgGradient"></div>
     <div class="bg-grid"></div>
@@ -402,6 +402,15 @@
                         <span class="contact__link-label">Location</span>
                         <span class="contact__link-value">{{ data.contact.location }}</span>
                     </div>
+                    {% endif %}
+                    {% if data.extra_links %}
+                    {% for link in data.extra_links %}
+                    <a href="{{ link.url }}" target="_blank" rel="noopener" class="glass-card contact__link-card">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 1 7.07 0l1.42 1.42a5 5 0 0 1 0 7.07 5 5 0 0 1-7.07 0L9 16.07"/><path d="M14 11a5 5 0 0 0-7.07 0L5.51 12.42a5 5 0 0 0 0 7.07 5 5 0 0 0 7.07 0L15 17.07"/></svg>
+                        <span class="contact__link-label">{{ link.label }}</span>
+                        <span class="contact__link-value">{{ link.url }}</span>
+                    </a>
+                    {% endfor %}
                     {% endif %}
                 </div>
             </div>

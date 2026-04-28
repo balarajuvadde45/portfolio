@@ -14,7 +14,7 @@ from app.config import settings
 from app.services.file_parser import parse_file
 from app.services.ai_extractor import extract_resume_data
 from app.services.design_agent import generate_theme
-from app.services.portfolio_generator import save_portfolio, create_zip_from_disk
+from app.services.portfolio_generator import save_portfolio, create_zip_from_disk, get_all_templates
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +49,34 @@ async def _validate_and_extract_text(file: UploadFile) -> str:
     return resume_text
 
 
+@router.get("/templates")
+async def list_templates():
+    """
+    Get all available templates with metadata.
+    Returns JSON array: [{ key, name, description, category, preview_url }, ...]
+    """
+    try:
+        templates = get_all_templates()
+        return JSONResponse(content=[
+            {
+                "key": t.key,
+                "name": t.name,
+                "description": t.description,
+                "category": t.category,
+                "preview_url": t.preview_url
+            }
+            for t in templates
+        ])
+    except Exception as e:
+        logger.error(f"Error fetching templates: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.post("/generate")
 async def generate_portfolio(
     file: UploadFile = File(...),
-    context: str = Form(default="")
+    context: str = Form(default=""),
+    template_key: str = Form(default="premium")
 ):
     """
     Generate a portfolio from a resume.
@@ -89,9 +113,9 @@ async def generate_portfolio(
 
         # Step 3: Render + save to disk
         step_start = time.perf_counter()
-        portfolio_id = save_portfolio(resume_data, theme, user_context=context)
+        portfolio_id = save_portfolio(resume_data, theme, template_key=template_key, user_context=context)
         logger.info("STEP 3 completed in %.2fs", time.perf_counter() - step_start)
-        logger.info(f"  -> Saved: generated/{portfolio_id}/")
+        logger.info(f"  -> Saved: generated/{portfolio_id}/ (template: {template_key})")
 
         total_time = time.perf_counter() - request_start
         logger.info("TOTAL generation time: %.2fs", total_time)

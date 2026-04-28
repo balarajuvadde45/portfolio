@@ -80,6 +80,22 @@
 
             <!-- Portfolio Preview (iframe) -->
             <iframe id="previewFrame" class="preview-frame" style="display:none;" sandbox="allow-scripts allow-same-origin"></iframe>
+            <section class="template-selection" id="templateSelection" style="display:none;">
+                <div class="template-header">
+                    <div>
+                        <p class="template-label">Resume uploaded</p>
+                        <h2 class="template-title">Choose a template</h2>
+                        <p class="template-description">Select one of the portfolio styles below, then click Generate Portfolio.</p>
+                        <p class="template-file-info">Selected file: <span id="selectedFileName"></span></p>
+                    </div>
+                    <button class="template-reset" id="templateReset">Choose a different resume</button>
+                </div>
+                <div class="template-grid" id="templateGrid"></div>
+                <div class="template-footer">
+                    <button type="button" class="btn-cancel btn-secondary" id="templateBack">Back</button>
+                    <button type="button" class="btn-confirm" id="templateGenerate" disabled>Generate Portfolio</button>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -119,6 +135,7 @@
                     Generate Portfolio
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </button>
+                <input type="hidden" id="templateKeyInput" name="template_key" value="premium">
             </form>
         </div>
     </div>

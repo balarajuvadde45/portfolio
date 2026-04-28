@@ -37,7 +37,7 @@
     }
     </style>
 </head>
-<body>
+<body class="template-{{ template_key }}">
     <!-- Scroll Progress -->
     <div class="scroll-progress"></div>
 
@@ -376,7 +376,15 @@
                         <div><div class="contact-label">Twitter / X</div><div class="contact-value">Social Profile</div></div>
                     </a>
                     {% endif %}
-                    {% if not (data.contact.email or data.contact.phone or data.contact.location or data.contact.linkedin or data.contact.github or data.contact.website or data.contact.twitter) %}
+                    {% if data.extra_links %}
+                    {% for link in data.extra_links %}
+                    <a href="{{ link.url }}" target="_blank" rel="noopener" class="contact-card">
+                        <div class="contact-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 1 7.07 0l1.42 1.42a5 5 0 0 1 0 7.07 5 5 0 0 1-7.07 0L9 16.07"/><path d="M14 11a5 5 0 0 0-7.07 0L5.51 12.42a5 5 0 0 0 0 7.07 5 5 0 0 0 7.07 0L15 17.07"/></svg></div>
+                        <div><div class="contact-label">{{ link.label }}</div><div class="contact-value">{{ link.url }}</div></div>
+                    </a>
+                    {% endfor %}
+                    {% endif %}
+                    {% if not (data.contact.email or data.contact.phone or data.contact.location or data.contact.linkedin or data.contact.github or data.contact.website or data.contact.twitter or data.extra_links) %}
                     <p class="section-empty">Contact details were not detected from this resume. Add them in the resume text or pass them in additional context and regenerate.</p>
                     {% endif %}
                 </div>

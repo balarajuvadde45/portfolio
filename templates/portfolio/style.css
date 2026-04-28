@@ -1092,3 +1092,73 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+/* ================================================================
+   TEMPLATE VARIANTS — PORTFOLIO FAMILY
+   ================================================================ */
+body.template-portfolio { }
+
+body.template-minimalist {
+    --bg-primary: #f7f7f9;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f2f2f6;
+    --glass-bg: rgba(255,255,255,0.9);
+    --glass-border: rgba(15,23,42,0.08);
+    --glass-hover-bg: rgba(15,23,42,0.02);
+    --glass-hover-border: rgba(15,23,42,0.08);
+    --text-primary: #111827;
+    --text-secondary: #374151;
+    --text-muted: #6b7280;
+    --accent-1: #2563eb;
+    --accent-2: #0891b2;
+    --accent-3: #a855f7;
+    --accent-gradient: linear-gradient(135deg, #2563eb, #0891b2, #a855f7);
+}
+body.template-minimalist .hero { background: radial-gradient(circle at top left, rgba(37,99,235,0.12), transparent 30%), var(--bg-primary); }
+body.template-minimalist .hero__badge { background: rgba(37,99,235,0.08); border-color: rgba(37,99,235,0.18); color: #1d4ed8; }
+body.template-minimalist .skill-pill { background: rgba(37,99,235,0.08); border-color: rgba(37,99,235,0.18); color: #1d4ed8; }
+body.template-minimalist .glass-card { background: rgba(255,255,255,0.85); border-color: rgba(15,23,42,0.08); }
+
+body.template-professional {
+    --bg-primary: #08101c;
+    --bg-secondary: #0f172a;
+    --bg-tertiary: #101828;
+    --glass-bg: rgba(15,23,42,0.85);
+    --glass-border: rgba(148,163,184,0.12);
+    --glass-hover-bg: rgba(148,163,184,0.05);
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --accent-1: #0ea5e9;
+    --accent-2: #38bdf8;
+    --accent-3: #7c3aed;
+    --accent-gradient: linear-gradient(135deg, #0ea5e9, #38bdf8);
+}
+body.template-professional .hero { background: linear-gradient(135deg, rgba(14,165,233,0.12), rgba(59,130,246,0.08)), var(--bg-primary); }
+body.template-professional .nav { background: rgba(8,16,28,0.9); }
+body.template-professional .project-card { border-radius: 20px; }
+body.template-professional .timeline__card { border-radius: 20px; }
+
+body.template-technical {
+    --bg-primary: #02040b;
+    --bg-secondary: #081324;
+    --bg-tertiary: #0b1a33;
+    --glass-bg: rgba(2,4,11,0.85);
+    --glass-border: rgba(14,165,233,0.18);
+    --glass-hover-bg: rgba(14,165,233,0.06);
+    --text-primary: #e2e8f0;
+    --text-secondary: #94d2ff;
+    --text-muted: #7dd3fc;
+    --accent-1: #22d3ee;
+    --accent-2: #38bdf8;
+    --accent-3: #0ea5e9;
+    --accent-gradient: linear-gradient(135deg, #22d3ee, #38bdf8, #0ea5e9);
+    --font-primary: 'JetBrains Mono', monospace;
+}
+body.template-technical .hero__title { font-family: 'JetBrains Mono', monospace; }
+body.template-technical .hero__badge { background: rgba(34,211,238,0.1); border-color: rgba(34,211,238,0.2); }
+body.template-technical .tag { border-color: rgba(14,165,233,0.15); }
+body.template-technical .timeline::before { background: linear-gradient(to bottom, var(--accent-1), var(--accent-2)); }
+body.template-technical .timeline__dot { border-color: var(--accent-1); }
+
+body.template-portfolio { }

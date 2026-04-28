@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import shutil
 import uuid
 import zipfile
@@ -30,39 +31,124 @@ PORTFOLIO_META_FILE = "meta.json"
 @dataclass(frozen=True)
 class TemplateSpec:
     key: str
+    name: str
+    description: str
     directory: Path
     script_file: str
+    preview_url: str
+    category: str
 
 
 TEMPLATE_REGISTRY: dict[str, TemplateSpec] = {
     "premium": TemplateSpec(
         key="premium",
+        name="Premium",
+        description="Modern dark design with glassmorphism and smooth animations",
         directory=TEMPLATES_BASE_DIR / "premium",
         script_file="main.js",
+        preview_url="/static/previews/premium.png",
+        category="Modern",
     ),
     "portfolio": TemplateSpec(
         key="portfolio",
+        name="Portfolio",
+        description="Clean and minimal design focused on content clarity",
         directory=TEMPLATES_BASE_DIR / "portfolio",
         script_file="script.js",
+        preview_url="/static/previews/portfolio.png",
+        category="Minimal",
+    ),
+    "modern-bold": TemplateSpec(
+        key="modern-bold",
+        name="Modern Bold",
+        description="Vibrant colors with geometric shapes and bold typography",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/modern-bold.png",
+        category="Modern",
+    ),
+    "minimalist": TemplateSpec(
+        key="minimalist",
+        name="Minimalist",
+        description="Ultra-clean design with typography-first approach",
+        directory=TEMPLATES_BASE_DIR / "portfolio",
+        script_file="script.js",
+        preview_url="/static/previews/minimalist.png",
+        category="Minimal",
+    ),
+    "professional": TemplateSpec(
+        key="professional",
+        name="Professional",
+        description="Corporate and formal design for business professionals",
+        directory=TEMPLATES_BASE_DIR / "portfolio",
+        script_file="script.js",
+        preview_url="/static/previews/professional.png",
+        category="Corporate",
+    ),
+    "creative": TemplateSpec(
+        key="creative",
+        name="Creative",
+        description="Colorful and artistic design for creative professionals",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/creative.png",
+        category="Creative",
+    ),
+    "developer": TemplateSpec(
+        key="developer",
+        name="Developer",
+        description="Code-focused dark design with technical aesthetics",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/developer.png",
+        category="Technical",
+    ),
+    "startup": TemplateSpec(
+        key="startup",
+        name="Startup",
+        description="Trendy design with gradient effects and modern feel",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/startup.png",
+        category="Modern",
+    ),
+    "technical": TemplateSpec(
+        key="technical",
+        name="Technical",
+        description="Engineering-focused with structured layout and clear hierarchy",
+        directory=TEMPLATES_BASE_DIR / "portfolio",
+        script_file="script.js",
+        preview_url="/static/previews/technical.png",
+        category="Technical",
+    ),
+    "elegant": TemplateSpec(
+        key="elegant",
+        name="Elegant",
+        description="Luxury feel with sophisticated design and refined aesthetics",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/elegant.png",
+        category="Luxury",
+    ),
+    "dynamic": TemplateSpec(
+        key="dynamic",
+        name="Dynamic",
+        description="Animated and interactive design with engaging transitions",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/dynamic.png",
+        category="Interactive",
+    ),
+    "retro": TemplateSpec(
+        key="retro",
+        name="Retro",
+        description="Vintage aesthetic with nostalgic design elements",
+        directory=TEMPLATES_BASE_DIR / "premium",
+        script_file="main.js",
+        preview_url="/static/previews/retro.png",
+        category="Classic",
     ),
 }
-
-PREFERENCE_HINTS = {
-    "premium": {
-        "premium", "futuristic", "bold", "creative", "interactive", "modern",
-        "animated", "motion", "wow", "3d", "particles", "neon", "glass", "techy",
-    },
-    "portfolio": {
-        "minimal", "clean", "simple", "corporate", "formal", "classic",
-        "professional", "readable", "lightweight", "plain", "elegant",
-    },
-}
-
-AI_TECH_KEYWORDS = {
-    "llm", "rag", "mcp", "agentic ai", "prompt engineering", "llamaindex",
-    "nemo guardrails", "generative ai", "multi-agent", "vector db",
-}
-
 
 def _build_typed_strings(resume_data: ResumeData) -> str:
     """Build the JSON array of strings for typed hero animations."""
@@ -85,120 +171,61 @@ def _build_typed_strings(resume_data: ResumeData) -> str:
     return json.dumps(strings)
 
 
-def _resolve_template(template_key: str | None) -> TemplateSpec:
-    key = (template_key or "").strip().lower()
-    if key and key in TEMPLATE_REGISTRY:
-        return TEMPLATE_REGISTRY[key]
-    return TEMPLATE_REGISTRY["premium"]
+def _normalize_portfolio_url(value: str) -> str:
+    if not value or not isinstance(value, str):
+        return ""
+    cleaned = value.strip()
+    if not cleaned:
+        return ""
+    if re.match(r'^(mailto:|tel:|https?://)', cleaned, flags=re.IGNORECASE):
+        return cleaned
+    if cleaned.startswith("www."):
+        return f"https://{cleaned}"
+    if re.match(r'^[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/.*)?$', cleaned):
+        return f"https://{cleaned}"
+    return cleaned
 
 
-def _score_preference_hints(user_context: str) -> dict[str, int]:
-    context = (user_context or "").lower()
-    scores = {"premium": 0, "portfolio": 0}
-    if not context:
-        return scores
+def _ensure_contact_links(resume_data: ResumeData) -> None:
+    contact = resume_data.contact
+    contact.linkedin = _normalize_portfolio_url(contact.linkedin)
+    contact.github = _normalize_portfolio_url(contact.github)
+    contact.website = _normalize_portfolio_url(contact.website)
+    contact.twitter = _normalize_portfolio_url(contact.twitter)
 
-    for template_key, hints in PREFERENCE_HINTS.items():
-        for hint in hints:
-            if hint in context:
-                scores[template_key] += 2
-    return scores
-
-
-def _score_resume_profile(resume_data: ResumeData) -> dict[str, int]:
-    scores = {"premium": 0, "portfolio": 0}
-
-    exp_count = len(resume_data.experience)
-    project_count = len(resume_data.projects)
-    cert_count = len(resume_data.certifications)
-    skills = [s.lower() for s in resume_data.skills]
-    joined_skills = " | ".join(skills)
-
-    # Richer content benefits from premium template interactions.
-    if exp_count >= 2:
-        scores["premium"] += 1
-    if project_count >= 1:
-        scores["premium"] += 1
-    if cert_count >= 2:
-        scores["premium"] += 1
-
-    # AI-heavy profiles usually pair well with a high-motion design.
-    if any(keyword in joined_skills for keyword in AI_TECH_KEYWORDS):
-        scores["premium"] += 1
-
-    # Sparse resumes get a cleaner fallback layout for readability.
-    if exp_count <= 1 and project_count == 0:
-        scores["portfolio"] += 2
-    if len(resume_data.skills) <= 8:
-        scores["portfolio"] += 1
-
-    return scores
+    if contact.email and isinstance(contact.email, str):
+        email_value = contact.email.strip()
+        if email_value.lower().startswith("mailto:"):
+            email_value = email_value.split(":", 1)[1]
+        contact.email = email_value
 
 
-def _deterministic_template_tiebreaker(resume_data: ResumeData, user_context: str) -> str:
-    seed = "|".join(
-        [
-            resume_data.contact.name or "",
-            resume_data.contact.title or "",
-            ",".join(resume_data.skills[:12]),
-            user_context.strip().lower(),
-        ]
-    )
-    digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()
-    return "premium" if int(digest[:2], 16) % 2 == 0 else "portfolio"
+def _resolve_template(template_key: str) -> TemplateSpec:
+    """Resolve template by key, raise KeyError if not found."""
+    if template_key not in TEMPLATE_REGISTRY:
+        raise KeyError(f"Template '{template_key}' not found. Available: {list(TEMPLATE_REGISTRY.keys())}")
+    return TEMPLATE_REGISTRY[template_key]
 
 
-def select_template_key(resume_data: ResumeData, user_context: str = "") -> str:
-    """
-    Choose template family from profile + user preferences.
-
-    Strong user preference wins. Otherwise score by profile signals.
-    Deterministic hash is used only when scores tie.
-    """
-    preference_scores = _score_preference_hints(user_context)
-    profile_scores = _score_resume_profile(resume_data)
-    total_scores = {
-        "premium": preference_scores["premium"] + profile_scores["premium"],
-        "portfolio": preference_scores["portfolio"] + profile_scores["portfolio"],
-    }
-
-    # Explicit preference should dominate if clearly stated.
-    preference_delta = preference_scores["premium"] - preference_scores["portfolio"]
-    if preference_delta >= 2:
-        chosen = "premium"
-    elif preference_delta <= -2:
-        chosen = "portfolio"
-    elif total_scores["premium"] > total_scores["portfolio"]:
-        chosen = "premium"
-    elif total_scores["portfolio"] > total_scores["premium"]:
-        chosen = "portfolio"
-    else:
-        chosen = _deterministic_template_tiebreaker(resume_data, user_context)
-
-    logger.info(
-        "Template selection: %s (scores premium=%s, portfolio=%s, context='%s')",
-        chosen,
-        total_scores["premium"],
-        total_scores["portfolio"],
-        (user_context or "").strip()[:120],
-    )
-    return chosen
+def get_all_templates() -> list[TemplateSpec]:
+    """Get all available templates with metadata for preview display."""
+    return list(TEMPLATE_REGISTRY.values())
 
 
 def render_portfolio(
     resume_data: ResumeData,
     theme: ThemeConfig,
+    template_key: str,
     inline: bool = False,
-    template_key: str | None = None,
 ) -> str:
     """
-    Render portfolio HTML from the chosen template family.
+    Render portfolio HTML from the specified template.
 
     Args:
         resume_data: Extracted resume data.
         theme: Theme values used as CSS variables.
+        template_key: Explicit template key (required).
         inline: If True, inline CSS and JS into HTML.
-        template_key: Optional explicit template key.
 
     Returns:
         Rendered HTML string.
@@ -219,12 +246,14 @@ def render_portfolio(
         inline_css = css_path.read_text(encoding="utf-8") if css_path.exists() else ""
         inline_js = js_path.read_text(encoding="utf-8") if js_path.exists() else ""
 
+    _ensure_contact_links(resume_data)
     typed_strings = _build_typed_strings(resume_data)
 
     return template.render(
         data=resume_data,
         theme=theme,
         typed_strings=typed_strings,
+        template_key=template_key,
         inline_css=inline_css,
         inline_js=inline_js,
     )
@@ -233,10 +262,17 @@ def render_portfolio(
 def save_portfolio(
     resume_data: ResumeData,
     theme: ThemeConfig,
+    template_key: str,
     user_context: str = "",
 ) -> str:
     """
     Generate and save a portfolio to disk.
+
+    Args:
+        resume_data: Resume data.
+        theme: Theme configuration.
+        template_key: The template to use (explicit selection).
+        user_context: Optional user context for logging.
 
     Creates:
         generated/{portfolio_id}/index.html
@@ -248,7 +284,6 @@ def save_portfolio(
         portfolio_id for serving and download.
     """
     portfolio_id = str(uuid.uuid4())[:12]
-    template_key = select_template_key(resume_data, user_context=user_context)
     template_spec = _resolve_template(template_key)
 
     settings.ensure_generated_dir()
@@ -258,7 +293,6 @@ def save_portfolio(
     html = render_portfolio(
         resume_data=resume_data,
         theme=theme,
-        inline=False,
         template_key=template_spec.key,
     )
     (output_dir / "index.html").write_text(html, encoding="utf-8")

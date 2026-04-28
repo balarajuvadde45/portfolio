@@ -57,6 +57,12 @@ class Certification(BaseModel):
     link: str = Field(default="", description="Verification URL if available")
 
 
+class ExtraLink(BaseModel):
+    """An additional link extracted from resume text."""
+    label: str = Field(default="Link", description="User-facing label for the link")
+    url: str = Field(default="", description="Absolute or mailto URL")
+
+
 class ResumeData(BaseModel):
     """Complete structured resume data extracted by AI."""
     contact: ContactInfo = Field(default_factory=ContactInfo)
@@ -73,3 +79,4 @@ class ResumeData(BaseModel):
     certifications: list[Certification] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list, description="Natural languages spoken")
     interests: list[str] = Field(default_factory=list, description="Hobbies and interests if mentioned")
+    extra_links: list[ExtraLink] = Field(default_factory=list, description="Additional URLs found in the resume")

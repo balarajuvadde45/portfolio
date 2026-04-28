@@ -10,11 +10,12 @@ import logging
 import re
 import time
 from collections import OrderedDict
+from urllib.parse import urlparse
 
 from openai import OpenAI
 
 from app.config import settings
-from app.models.resume import ResumeData
+from app.models.resume import ExtraLink, ResumeData
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,55 @@ def _normalize_url(url: str) -> str:
     return _strip_url_trailing(value)
 
 
+def _lookup_url_label(url: str) -> str:
+    parsed = urlparse(url if re.match(r'^[a-zA-Z]+://', url) else f'https://{url}')
+    host = (parsed.netloc or parsed.path or url).lower().replace('www.', '')
+    if 'linkedin.com' in host:
+        return 'LinkedIn'
+    if 'github.com' in host:
+        return 'GitHub'
+    if 'twitter.com' in host or 'x.com' in host:
+        return 'Twitter'
+    if 'medium.com' in host:
+        return 'Medium'
+    if 'dev.to' in host:
+        return 'Dev.to'
+    if 'behance.net' in host:
+        return 'Behance'
+    if 'dribbble.com' in host:
+        return 'Dribbble'
+    if 'youtube.com' in host or 'youtu.be' in host:
+        return 'YouTube'
+    if parsed.path and parsed.path not in ('', '/'):
+        path_label = parsed.path.strip('/').split('/')[-1].replace('-', ' ').replace('_', ' ')
+        return path_label[:32].title() or host
+    return host.title()
+
+
+def _extract_extra_links(resume_text: str, known_urls: set[str]) -> list[ExtraLink]:
+    if not resume_text:
+        return []
+
+    url_candidates = set()
+    pattern = re.compile(
+        r'https?://[^\s<>"\']+|www\.[^\s<>"\']+|[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s<>"\']*)?'
+    )
+
+    for raw in pattern.findall(resume_text):
+        if '@' in raw and not raw.lower().startswith('mailto:'):
+            continue
+        normalized = _normalize_url(raw)
+        if not normalized:
+            continue
+        if normalized.lower().startswith('mailto:'):
+            continue
+        if normalized in known_urls:
+            continue
+        url_candidates.add(normalized)
+
+    return [ExtraLink(label=_lookup_url_label(url), url=url) for url in sorted(url_candidates)]
+
+
 def _normalize_contact_from_text(resume_data: ResumeData, resume_text: str) -> None:
     text = resume_text or ""
     contact = resume_data.contact
@@ -168,6 +218,18 @@ def _normalize_contact_from_text(resume_data: ResumeData, resume_text: str) -> N
     contact.github = _normalize_url(contact.github)
     contact.website = _normalize_url(contact.website)
     contact.twitter = _normalize_url(contact.twitter)
+
+    known_urls = {
+        contact.linkedin,
+        contact.github,
+        contact.website,
+        contact.twitter,
+    }
+    project_links = {p.link for p in resume_data.projects if p.link}
+    cert_links = {c.link for c in resume_data.certifications if c.link}
+    known_urls.update(project_links)
+    known_urls.update(cert_links)
+    resume_data.extra_links = _extract_extra_links(resume_text, known_urls)
 
 
 def _looks_non_empty(*values: str) -> bool:
